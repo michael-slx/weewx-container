@@ -14,10 +14,15 @@ latest release on PyPI, ``latest``. Every tag is checked to exist locally
 before anything is pushed, so a newer WeeWX release appearing between build
 and push cannot make this script publish an outdated ``latest``.
 
+``--tag`` pushes exactly the given tags instead. That is how CI publishes the
+per-architecture images, such as ``5.6.0-arm64``, which ``scripts/manifest.py``
+joins into one multi-architecture image.
+
 Examples:
 
     uv run scripts/push.py --image ghcr.io/owner/weewx
     uv run scripts/push.py --image ghcr.io/owner/weewx --version 5.5 --dry-run
+    uv run scripts/push.py --image ghcr.io/owner/weewx --tag 5.6.0-amd64
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 
+from packaging.version import Version
 from weewx_container.console import detail, info, warn
 from weewx_container.docker import DEFAULT_DOCKER, image_exists
 from weewx_container.errors import ScriptError
@@ -50,14 +56,22 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--version",
         dest="weewx_version",
         help="WeeWX version that was built, e.g. 5.6.0, or a line such as 5.6 "
-        "(default: the latest release on PyPI)",
+        "(default: the latest release on PyPI); not used with --tag",
     )
-    parser.add_argument(
+    tags = parser.add_mutually_exclusive_group()
+    tags.add_argument(
         "--extra-tag",
         action="append",
         default=[],
         metavar="TAG",
         help="additional tag to push; must match the tags used for the build (repeatable)",
+    )
+    tags.add_argument(
+        "--tag",
+        action="append",
+        default=[],
+        metavar="TAG",
+        help="push exactly this tag instead of the tags derived from the WeeWX version (repeatable)",
     )
     parser.add_argument(
         "--allow-prerelease",
@@ -76,35 +90,44 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 
 def run_push(args: argparse.Namespace) -> int:
-    releases = fetch_releases()
-
     repository, tag = split_image_ref(args.image)
     if tag:
-        warn(
-            f"ignoring the tag '{tag}' in --image; tags are derived from the WeeWX version"
-        )
+        warn(f"ignoring the tag '{tag}' in --image; --image names the repository only")
 
-    release = resolve_version(args.weewx_version, releases)
-    if release.yanked:
-        warn(f"weewx {release.version} is yanked on PyPI")
-    tags = release_tags(
-        release,
-        releases,
-        args.extra_tag,
-        allow_prerelease=args.allow_prerelease,
-        action="push",
-    )
+    version: Version | None = None
+    if args.tag:
+        # Explicit tags are pushed as they are, so nothing is derived from PyPI
+        # and no rolling tag such as `latest` can move by accident.
+        tags = list(dict.fromkeys(args.tag))
+    else:
+        releases = fetch_releases()
+        release = resolve_version(args.weewx_version, releases)
+        if release.yanked:
+            warn(f"weewx {release.version} is yanked on PyPI")
+        tags = release_tags(
+            release,
+            releases,
+            args.extra_tag,
+            allow_prerelease=args.allow_prerelease,
+            action="push",
+        )
+        version = release.version
 
     plan = plan_push(
-        docker=args.docker, repository=repository, version=release.version, tags=tags
+        docker=args.docker, repository=repository, version=version, tags=tags
     )
 
-    info(f"pushing weewx {plan.version}")
+    subject = f"weewx {plan.version}" if plan.version else "the image"
+    info(f"pushing {subject}")
     for ref in plan.refs:
         detail(ref)
 
     latest_ref = image_ref(repository, "latest")
-    if latest_ref not in plan.refs and image_exists(args.docker, latest_ref):
+    if (
+        not args.tag
+        and latest_ref not in plan.refs
+        and image_exists(args.docker, latest_ref)
+    ):
         detail(
             f"note: {latest_ref} exists locally but is not pushed, because weewx "
             f"{plan.version} is not the latest release on PyPI"
@@ -117,7 +140,7 @@ def run_push(args: argparse.Namespace) -> int:
         return 0
 
     push(plan)
-    info(f"pushed weewx {plan.version} as {', '.join(plan.refs)}")
+    info(f"pushed {subject} as {', '.join(plan.refs)}")
     return 0
 
 

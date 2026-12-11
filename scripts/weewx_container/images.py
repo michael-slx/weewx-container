@@ -34,6 +34,21 @@ def is_registry_qualified(repository: str) -> bool:
     )
 
 
+def arch_tag(version: Version, platform: str) -> str:
+    """Return the tag of one platform's image of ``version``, e.g. ``5.6.0-arm64``.
+
+    This is the tag that ``scripts/build.py`` applies with ``--extra-tag`` and
+    ``scripts/push.py`` pushes with ``--tag``, and that ``scripts/manifest.py``
+    joins into one multi-architecture image.
+    """
+    system, _, arch = platform.partition("/")
+    if system != "linux" or not arch or "/" in arch:
+        raise ScriptError(
+            f"'{platform}' is not a supported platform; use one such as linux/amd64"
+        )
+    return f"{version}-{arch}"
+
+
 def rolling_tags(version: Version, *, is_latest: bool) -> list[str]:
     """Return the tags that follow a release: major, major.minor and latest.
 

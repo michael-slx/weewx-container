@@ -19,7 +19,7 @@ class PushPlan:
     """The references of one WeeWX release that are ready to be pushed."""
 
     docker: str
-    version: Version
+    version: Version | None
     refs: tuple[str, ...]
 
 
@@ -27,11 +27,12 @@ def plan_push(
     *,
     docker: str = DEFAULT_DOCKER,
     repository: str = DEFAULT_IMAGE,
-    version: Version,
+    version: Version | None = None,
     tags: Iterable[str],
 ) -> PushPlan:
     """Return the references to push, after checking that they were built.
 
+    ``version`` only labels the plan; what is pushed is decided by ``tags``.
     Checking first keeps a newer WeeWX release that appeared between build and
     push from publishing an outdated image.
     """
