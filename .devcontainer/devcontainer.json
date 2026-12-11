@@ -1,0 +1,22 @@
+{
+	"name": "weewx-container",
+	"image": "mcr.microsoft.com/devcontainers/base:bookworm",
+	"features": {
+		"ghcr.io/devcontainers/features/docker-in-docker:4": {
+			"version": "latest",
+			"moby": "true"
+		},
+		"ghcr.io/devcontainers-extra/features/shellcheck:1": {}
+	},
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"ms-azuretools.vscode-docker",
+				"docker.docker",
+				"foxundermoon.shell-format",
+				"timonwong.shellcheck",
+				"mads-hartmann.bash-ide-vscode"
+			]
+		}
+	}
+}
