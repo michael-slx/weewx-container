@@ -31,7 +31,8 @@ and `5.6` keeps pointing to the last 5.6 release that was built.
 | `WEEWX_VENV_DIR`     | `/weewx/venv`                 | Python virtual environment with WeeWX; not a volume                   |
 | `WEEWX_DATA_DIR`     | `/weewx/data`                 | **Volume.** The station: `weewx.conf`, `skins/`, `bin/user/` (extensions), `archive/` (database), `requirements.txt` |
 | `WEEWX_CONFIG`       | `/weewx/data/weewx.conf`      | The configuration file                                               |
-| `WEEWX_REQUIREMENTS` | `/weewx/data/requirements.txt` | Python packages that the entrypoint installs at start-up           |
+| `WEEWX_REQUIREMENTS` | `/weewx/data/requirements.txt` | Python packages to install at start-up (the input to the lock)       |
+| `WEEWX_PYLOCK`       | `/weewx/pylock.toml`          | Lock file generated from `WEEWX_REQUIREMENTS` and installed from      |
 | `WEEWX_HTML_DIR`     | `/weewx/public_html`          | **Volume.** Directory for the generated reports                       |
 
 The image contains WeeWX and nothing else: no web server, no syslog service, no
@@ -42,8 +43,10 @@ timezone data. The container opens no ports.
 The entrypoint does the following:
 
 1. It activates the virtual environment in `/weewx/venv`.
-2. It runs `pip install -r /weewx/data/requirements.txt` if that file exists.
-3. It runs the command that was passed to the container, for example
+2. If `requirements.txt` exists and no `pylock.toml` exists yet, it runs
+   `pip lock -r /weewx/data/requirements.txt` to generate `/weewx/pylock.toml`.
+3. It runs `pip install -r /weewx/pylock.toml` from that lock file.
+4. It runs the command that was passed to the container, for example
    `weectl station create`. Without a command it starts
    `weewxd --config /weewx/data/weewx.conf`.
 
@@ -55,7 +58,7 @@ The entrypoint does the following:
   named volumes and, in one example, `docker compose`.
 - Access to `ghcr.io` to pull the image.
 - Access to PyPI whenever `requirements.txt` lists packages, because the
-  entrypoint installs them every time a container starts.
+  entrypoint installs them (and generates the lock file on first start).
 
 ### 1. Pull the image
 
@@ -212,10 +215,14 @@ them as well if you enable them.
 ### 4. Add Python packages with requirements.txt
 
 The entrypoint looks for `requirements.txt` in the station directory, inside
-the container `/weewx/data/requirements.txt`. Every time a container starts, it
-installs the packages listed there with `pip` before it starts weewxd. List in
-this file what your station driver or an extension needs in addition to WeeWX,
-one package per line:
+the container `/weewx/data/requirements.txt`. The first time a container starts
+with that file, it runs `pip lock` to generate `/weewx/pylock.toml` with
+pinned, resolved versions and hashes, then installs the packages from that lock
+file before it starts weewxd. On later starts it reuses the existing lock file,
+so installed versions stay reproducible. The lock file lives in the image's base
+directory, not the data volume, so each container image gets its own lock. List
+in this file what your station driver or an extension needs in addition to
+WeeWX, one package per line:
 
 ```text
 requests
@@ -231,12 +238,17 @@ docker run --rm \
 ```
 
 - The log of the container starts with
-  `Installing requirements from /weewx/data/requirements.txt`. Without the
-  file, it starts with
+  `Installing requirements from /weewx/pylock.toml`. The first start also
+  logs `Locking dependencies from /weewx/data/requirements.txt ...`. Without
+  the `requirements.txt` file, it starts with
   `No requirements file found at /weewx/data/requirements.txt`.
-- The packages are installed into the virtual environment of the image, which
-  is not a volume. When the container is removed and created again, they are
-  installed again. Keep the file complete for that reason.
+- The packages are installed into the virtual environment of the image, and the
+  lock file lives in the base directory, both of which are not volumes. When the
+  container is removed and created again, the lock is regenerated and the
+  packages installed again from it. Keep the `requirements.txt` file complete
+  for that reason.
+- To change a dependency, update `requirements.txt` and delete
+  `/weewx/pylock.toml` so the entrypoint re-locks on the next start.
 - The dependencies of WeeWX itself are already part of the image. For WeeWX
   5.6.0, these are `configobj`, `CT3`, `ephem`, `Pillow`, `PyMySQL`, `pyserial`
   and `pyusb`.
@@ -290,7 +302,8 @@ example a station that cannot be reached, or an error in `weewx.conf`.
 ### 7. Run weectl and other commands in the container
 
 Any command passed to the image runs instead of weewxd, after the entrypoint has
-installed `requirements.txt`. The station was created that way in step 2. The
+installed the dependencies (from the `/weewx/pylock.toml` lock file). The station was
+created that way in step 2. The
 same works for other `weectl` commands and for a shell:
 
 ```bash

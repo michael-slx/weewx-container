@@ -76,7 +76,9 @@ but publishes nothing. Actions are pinned by commit SHA.
   `/weewx/public_html`, and `smoke/cases/weatherlink_live.py` matches the entrypoint's
   `Installing requirements from` line. Changing them means updating the checks and the README.
 - With no arguments the entrypoint runs `weewxd --config "$WEEWX_CONFIG" --exit`; any arguments are executed instead,
-  after `pip install -r "$WEEWX_REQUIREMENTS"`. `docker exec` bypasses the entrypoint, so use
+  after installing dependencies: it runs `pip lock -r "$WEEWX_REQUIREMENTS" -o "$WEEWX_PYLOCK"` if no lock file
+  exists, then `pip install -r "$WEEWX_PYLOCK"`. The lock file lives in the base directory
+  (`WEEWX_PYLOCK=$WEEWX_BASE_DIR/pylock.toml`), not the data volume. `docker exec` bypasses the entrypoint, so use
   `/weewx/venv/bin/weectl` there.
 - A station created by `weectl station create` logs to syslog, which the image lacks. The README's
   `[Logging] [[root]] handlers = console,` section (trailing comma required) is what makes `docker logs` work; the
