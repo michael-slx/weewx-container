@@ -5,8 +5,12 @@ set -e
 . "$WEEWX_VENV_DIR"/bin/activate
 
 if [ -f "$WEEWX_REQUIREMENTS" ]; then
-    echo "Installing requirements from $WEEWX_REQUIREMENTS"
-    pip install -r "$WEEWX_REQUIREMENTS"
+    if [ ! -f "$WEEWX_PYLOCK" ]; then
+        echo "Locking dependencies from $WEEWX_REQUIREMENTS into $WEEWX_PYLOCK"
+        pip lock -r "$WEEWX_REQUIREMENTS" -o "$WEEWX_PYLOCK"
+    fi
+    echo "Installing requirements from $WEEWX_PYLOCK"
+    pip install -r "$WEEWX_PYLOCK"
 else
     echo "No requirements file found at $WEEWX_REQUIREMENTS"
 fi
