@@ -3,7 +3,6 @@
 Container images for [WeeWX](https://weewx.com/), published at
 `ghcr.io/michael-slx/weewx-container`.
 
-- [What this project does](#what-this-project-does)
 - [Using the container](#using-the-container)
 - [Building the image yourself](#building-the-image-yourself)
 - [Copyright and disclaimer](#copyright-and-disclaimer)
