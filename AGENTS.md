@@ -67,6 +67,12 @@ but publishes nothing. Actions are pinned by commit SHA.
 
 - The `Dockerfile` uses heredocs (`RUN <<SHELL`) and `--mount=type=cache`, so it needs BuildKit. The legacy builder
   fails with `the --mount option requires BuildKit`.
+- The `Dockerfile` is a multi-stage build. The builder stage compiles the C extensions of WeeWX's dependencies
+  against the image's Python (needed because Alpine's musl libc cannot use the prebuilt manylinux wheels, and because
+  some extensions have no wheel for the current Python). In particular Cheetah must be built from source with
+  `--no-binary CT3` so its C `_namemapper` extension is compiled; a cached pure-Python wheel would silently skip it
+  and WeeWX would emit `You don't have the C version of NameMapper installed!` at every report. The build stage needs
+  `build-base` and `python3-dev`; the runtime stage copies the ready-made venv and does not ship them.
 - Line endings must stay LF. `.gitattributes` (`* text=auto eol=lf`) normalizes on commit, but `docker build` copies
   the working tree, so a CRLF `entrypoint.sh` breaks the image before it is ever committed: the container dies with
   `env: can't execute 'sh\r'`. Check with `git ls-files --eol entrypoint.sh` (want `w/lf`). For the same reason
