@@ -449,6 +449,7 @@ workflow, and this documentation:
 
 - GLM (Z.ai)
 - MiniMax M4 (MiniMax)
+- DeepSeek V4 Flash (DeepSeek)
 
 AI-generated content can contain mistakes. Report anything that looks wrong in
 the [issue tracker](https://github.com/michael-slx/weewx-container/issues).
