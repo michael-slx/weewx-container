@@ -6,7 +6,7 @@ repo: the image installs it from PyPI at build time through the `WEEWX_VERSION` 
 ## Layout
 
 - `Dockerfile`, `entrypoint.sh` — the image: Alpine, WeeWX in `/weewx/venv`, runs as user `weewx` (uid/gid 1000),
-  no web server, no syslog, no timezone data.
+  no web server, no syslog.
 - `scripts/*.py` — release tooling. `scripts/weewx_container/` is the package they import.
 - `.github/workflows/container.yml` — the only CI, and the release process.
 - `README.md` — the user-facing contract (tags, paths, log lines, setup steps). Update it whenever

@@ -35,8 +35,9 @@ and `5.6` keeps pointing to the last 5.6 release that was built.
 | `WEEWX_PYLOCK`       | `/weewx/pylock.toml`          | Lock file generated from `WEEWX_REQUIREMENTS` and installed from      |
 | `WEEWX_HTML_DIR`     | `/weewx/public_html`          | **Volume.** Directory for the generated reports                       |
 
-The image contains WeeWX and nothing else: no web server, no syslog service, no
-timezone data. The container opens no ports.
+The image contains WeeWX, the `tzdata` package with the IANA timezone database,
+and nothing else: no web server, no syslog service. The container opens no
+ports.
 
 ### What happens when a container starts
 
@@ -382,10 +383,36 @@ In Docker Compose, add `:z` to each volume:
 Use the lowercase `z` (the shared label), never `Z`, which assigns per-container
 labels and prevents the other container from reading the volume.
 
-### Times are UTC
+### Setting the timezone
 
-The image has no timezone data. The container clock is UTC, and so is the local
-time that WeeWX uses for its reports. Setting `TZ` does not change that.
+The image includes the `tzdata` package with the IANA timezone database, so the
+container clock and the local time WeeWX uses for its reports follow the `TZ`
+environment variable. Without `TZ`, the container clock is UTC, and so is the
+local time that WeeWX uses.
+
+To run WeeWX in a specific timezone, set the `TZ` environment variable, for
+example `America/New_York`:
+
+```bash
+docker run -d \
+  --name weewx \
+  -e TZ=America/New_York \
+  --restart unless-stopped \
+  --mount type=volume,source=weewx-data,target=/weewx/data \
+  --mount type=volume,source=weewx-html,target=/weewx/public_html \
+  ghcr.io/michael-slx/weewx-container:5.6
+```
+
+Or in Docker Compose:
+
+```yaml
+    environment:
+      - TZ=America/New_York
+```
+
+`TZ` accepts any timezone name from the IANA database, for example
+`Europe/Vienna`, `UTC`, or `Etc/UTC`. WeeWX uses this timezone for its archive
+interval and report timestamps.
 
 ## Building the image yourself
 

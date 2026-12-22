@@ -2,7 +2,7 @@ ARG ALPINE_VERSION=3
 FROM docker.io/library/alpine:${ALPINE_VERSION}
 
 RUN --mount=type=cache,target=/var/cache/apk <<SHELL
-apk add python3 py3-pip py3-virtualenv
+apk add python3 py3-pip py3-virtualenv tzdata
 SHELL
 
 ENV WEEWX_BASE_DIR=/weewx
