@@ -115,6 +115,9 @@ host, bind-mount them instead of the named volumes, but note that the container
 runs as the user `weewx` with uid and gid 1000: such a directory must be
 writable by that user.
 
+On hosts with SELinux enforcing, such as Fedora and RHEL, mount the volumes
+with `:z`, see [SELinux on Fedora and RHEL](#selinux-on-fedora-and-rhel).
+
 ### 3. Change the configuration
 
 The configuration file is `weewx.conf` in the data volume, inside the container
@@ -354,6 +357,30 @@ docker compose run --rm weewx sh -c 'printf "\n[Logging]\n\n    [[root]]\n      
 docker compose up -d
 docker compose logs -f weewx
 ```
+
+### SELinux on Fedora and RHEL
+
+On hosts with SELinux enforcing, such as Fedora and RHEL, the volumes must be
+mounted with `:z` so that both containers (station creation and weewxd) can
+read and write the same files. Add `z` to the mount options:
+
+```bash
+docker run --rm \
+  --mount type=volume,source=weewx-data,target=/weewx/data,z \
+  --mount type=volume,source=weewx-html,target=/weewx/public_html,z \
+  ghcr.io/michael-slx/weewx-container:5.6
+```
+
+In Docker Compose, add `:z` to each volume:
+
+```yaml
+    volumes:
+      - weewx-data:/weewx/data:z
+      - weewx-html:/weewx/public_html:z
+```
+
+Use the lowercase `z` (the shared label), never `Z`, which assigns per-container
+labels and prevents the other container from reading the volume.
 
 ### Times are UTC
 
